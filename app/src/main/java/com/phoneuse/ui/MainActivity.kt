@@ -62,6 +62,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -707,7 +708,12 @@ private fun AppRoot(
             Screen.SETTINGS to tr("Settings", "설정"),
         )
         val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        val showTabs = fold.mode == FoldMode.PHONE && !keyboardOpen && !runningHere &&
+        val navBottom = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+        val tabVisibility = androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (keyboardOpen) 0f else 1f,
+            animationSpec = androidx.compose.animation.core.tween(160), label = "keyboardTabs"
+        ).value
+        val showTabs = fold.mode == FoldMode.PHONE && !runningHere &&
             asking == null && !drawerState.isOpen && tabs.any { it.first == screen }
         Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -863,8 +869,10 @@ private fun AppRoot(
             }
         }
         }
-        if (showTabs) {
+        if (showTabs && tabVisibility > 0f) {
             Box(Modifier.fillMaxWidth()
+                .height(with(LocalDensity.current) { (72.dp + navBottom.toDp()) * tabVisibility })
+                .clipToBounds()
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                 .padding(horizontal = 18.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                 Segmented(tabs, screen, { next ->
