@@ -4,6 +4,7 @@ import com.phoneuse.i18n.tr
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -152,7 +153,7 @@ fun PuRadio(selected: Boolean, modifier: Modifier = Modifier) {
 
 /** The segmented control from ModelSheet (`.seg`). */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, iconFor: ((T) -> ImageVector)? = null) {
     if (options.isEmpty()) return
     val c = pu
     val shape = RoundedCornerShape(28.dp)
@@ -169,10 +170,11 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
             .selectableGroup(),
     ) {
         val cell = maxWidth / options.size
+        val itemHeight = if (iconFor == null) 48.dp else 60.dp
         val settledOffset by animateDpAsState(cell * selectedIndex.toFloat(), spring(dampingRatio = .78f, stiffness = 480f), label = "glassLens")
         val offset = if (dragPosition >= 0f) cell * target else settledOffset
         Box(
-            Modifier.offset(x = offset).width(cell).height(48.dp)
+            Modifier.offset(x = offset).width(cell).height(itemHeight)
                 .shadow(3.dp, shape).clip(shape)
                 .background(Brush.verticalGradient(listOf(
                     if (c.dark) Color(0xFF49515F) else Color.White,
@@ -206,14 +208,17 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
             for ((value, label) in options) {
                 val on = value == selected
                 Box(
-                    Modifier.weight(1f).height(48.dp).clip(shape)
+                    Modifier.weight(1f).height(itemHeight).clip(shape)
                         .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(value) }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, fontSize = 14.sp,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (on) c.text else c.text2,
-                        textAlign = TextAlign.Center)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        iconFor?.let { Icon(it(value), null, Modifier.size(22.dp), tint = if (on) c.text else c.textSub) }
+                        Text(label, fontSize = if (iconFor == null) 14.sp else 11.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (on) c.text else c.text2,
+                            textAlign = TextAlign.Center, maxLines = 1)
+                    }
                 }
             }
         }
