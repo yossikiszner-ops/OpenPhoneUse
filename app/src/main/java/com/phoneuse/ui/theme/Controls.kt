@@ -2,6 +2,18 @@ package com.phoneuse.ui.theme
 
 import com.phoneuse.i18n.tr
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.selection.selectableGroup
+import kotlin.math.roundToInt
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -140,32 +153,68 @@ fun PuRadio(selected: Boolean, modifier: Modifier = Modifier) {
 /** The segmented control from ModelSheet (`.seg`). */
 @Composable
 fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(pu.segmentBg)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    if (options.isEmpty()) return
+    val c = pu
+    val shape = RoundedCornerShape(28.dp)
+    val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var dragPosition by remember { mutableFloatStateOf(-1f) }
+    val target = if (dragPosition >= 0f) dragPosition else selectedIndex.toFloat()
+    BoxWithConstraints(
+        modifier.fillMaxWidth()
+            .clip(shape)
+            .background(c.segmentBg)
+            .border(1.dp, Color.White.copy(alpha = if (c.dark) .16f else .8f), shape)
+            .padding(4.dp)
+            .selectableGroup(),
     ) {
-        for ((value, label) in options) {
-            val on = value == selected
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .then(if (on) Modifier.shadow(1.dp, RoundedCornerShape(10.dp)) else Modifier)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (on) pu.segmentOn else Color.Transparent)
-                    .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(value) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    fontSize = 14.sp,
-                    fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-                    color = if (on) pu.text else pu.text2,
-                )
+        val cell = maxWidth / options.size
+        val settledOffset by animateDpAsState(cell * selectedIndex.toFloat(), spring(dampingRatio = .78f, stiffness = 480f), label = "glassLens")
+        val offset = if (dragPosition >= 0f) cell * target else settledOffset
+        Box(
+            Modifier.offset(x = offset).width(cell).height(48.dp)
+                .shadow(3.dp, shape).clip(shape)
+                .background(Brush.verticalGradient(listOf(
+                    if (c.dark) Color(0xFF49515F) else Color.White,
+                    c.segmentOn,
+                )))
+                .border(1.dp, Brush.verticalGradient(listOf(
+                    Color.White.copy(alpha = if (c.dark) .38f else .95f),
+                    Color.White.copy(alpha = .08f),
+                    Color.White.copy(alpha = .32f),
+                )), shape),
+        )
+        Row(Modifier.fillMaxWidth().pointerInput(options, selectedIndex, rtl) {
+            val cellPx = size.width.toFloat() / options.size
+            detectHorizontalDragGestures(
+                onDragStart = { start ->
+                    val logical = if (rtl) size.width - start.x else start.x
+                    dragPosition = (logical / cellPx - .5f).coerceIn(0f, options.lastIndex.toFloat())
+                },
+                onDragCancel = { dragPosition = -1f },
+                onDragEnd = {
+                    if (dragPosition >= 0f) onSelect(options[dragPosition.roundToInt().coerceIn(options.indices)].first)
+                    dragPosition = -1f
+                },
+                onHorizontalDrag = { change, amount ->
+                    change.consume()
+                    dragPosition = (dragPosition + (if (rtl) -amount else amount) / cellPx)
+                        .coerceIn(0f, options.lastIndex.toFloat())
+                },
+            )
+        }) {
+            for ((value, label) in options) {
+                val on = value == selected
+                Box(
+                    Modifier.weight(1f).height(48.dp).clip(shape)
+                        .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(value) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, fontSize = 14.sp,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (on) c.text else c.text2,
+                        textAlign = TextAlign.Center)
+                }
             }
         }
     }
