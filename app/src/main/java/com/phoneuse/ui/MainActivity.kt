@@ -22,6 +22,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.LocalDensity
+import com.phoneuse.ui.theme.Segmented
+import com.phoneuse.ui.theme.PuIcons
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -693,6 +700,17 @@ private fun AppRoot(
             countExpired = { days -> AppGraph.expiredConversations(days) },
         )
 
+        val tabs = listOf(
+            Screen.CHAT to tr("Chat", "대화"),
+            Screen.DIGEST to tr("Today", "오늘"),
+            Screen.ROUTINES to tr("Routines", "루틴"),
+            Screen.SETTINGS to tr("Settings", "설정"),
+        )
+        val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val showTabs = fold.mode == FoldMode.PHONE && !keyboardOpen && !runningHere &&
+            asking == null && !drawerState.isOpen && tabs.any { it.first == screen }
+        Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         when (screen) {
             Screen.ROUTINES -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
                 RoutinesScreen(
@@ -843,6 +861,24 @@ private fun AppRoot(
                     }
                 }
             }
+        }
+        }
+        if (showTabs) {
+            Box(Modifier.fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                .padding(horizontal = 18.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                Segmented(tabs, screen, { next ->
+                    if (next == Screen.DIGEST) openDigest(Screen.CHAT) else screen = next
+                }, Modifier.widthIn(max = 480.dp), iconFor = { tab ->
+                    when (tab) {
+                        Screen.CHAT -> PuIcons.Lines
+                        Screen.DIGEST -> PuIcons.Calendar
+                        Screen.ROUTINES -> PuIcons.Route
+                        else -> PuIcons.Gear
+                    }
+                })
+            }
+        }
         }
     }
 
