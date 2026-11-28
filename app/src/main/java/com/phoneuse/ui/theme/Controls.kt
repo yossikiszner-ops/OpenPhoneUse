@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -58,6 +59,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+private fun Modifier.glassRim(shape: Shape, dark: Boolean): Modifier =
+    border(0.75.dp, Brush.verticalGradient(listOf(
+        Color.White.copy(alpha = if (dark) .32f else .95f),
+        Color.White.copy(alpha = .06f),
+        Color.Black.copy(alpha = if (dark) .18f else .09f)
+    )), shape)
 
 /** The boards' `.ib`: a 44dp round transparent icon button. */
 @Composable
@@ -74,6 +82,8 @@ fun IconBtn(
         modifier
             .size(44.dp)
             .clip(CircleShape)
+            .background(pu.surface.copy(alpha = .65f))
+            .glassRim(CircleShape, pu.dark)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -141,7 +151,8 @@ fun PuSwitch(
                 .offset(x = x, y = 3.dp)
                 .size(knob)
                 .clip(CircleShape)
-                .background(if (checked) pu.onPrimary else Color.White),
+                .background(if (checked) pu.onPrimary else Color.White)
+                .glassRim(CircleShape, pu.dark),
         )
     }
 }
@@ -179,7 +190,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
     ) {
         val cell = maxWidth / options.size
         val itemHeight = if (iconFor == null) 48.dp else 60.dp
-        val settledOffset by animateDpAsState(cell * selectedIndex.toFloat(), spring(dampingRatio = .78f, stiffness = 480f), label = "glassLens")
+        val settledOffset by animateDpAsState(cell * target, spring(dampingRatio = .78f, stiffness = 480f), label = "glassLens")
         val offset = if (dragPosition >= 0f) cell * target else settledOffset
         Box(
             Modifier.offset(x = offset).width(cell).height(itemHeight)
@@ -283,6 +294,7 @@ fun PuButton(
             .then(if (maxLines == 1) Modifier.height(height) else Modifier.heightIn(min = height))
             .clip(shape)
             .background(if (enabled) bg else bg.copy(alpha = 0.4f))
+            .glassRim(shape, pu.dark)
             .then(if (kind == ButtonKind.OUTLINE) Modifier.border(1.dp, pu.inputBorder, shape) else Modifier)
             .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
