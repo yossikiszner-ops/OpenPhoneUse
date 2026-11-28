@@ -8,6 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -161,6 +166,9 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     var dragPosition by remember { mutableFloatStateOf(-1f) }
     val target = if (dragPosition >= 0f) dragPosition else selectedIndex.toFloat()
+    val latestSelect by rememberUpdatedState(onSelect)
+    val haptic = LocalHapticFeedback.current
+    val lensScale by animateFloatAsState(if (dragPosition >= 0f) 1.06f else 1f, spring(dampingRatio = .72f, stiffness = 420f), label = "lensStretch")
     BoxWithConstraints(
         modifier.fillMaxWidth()
             .clip(shape)
@@ -175,6 +183,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
         val offset = if (dragPosition >= 0f) cell * target else settledOffset
         Box(
             Modifier.offset(x = offset).width(cell).height(itemHeight)
+                .graphicsLayer { scaleX = lensScale; scaleY = 1f + (lensScale - 1f) * .35f }
                 .shadow(3.dp, shape).clip(shape)
                 .background(Brush.verticalGradient(listOf(
                     if (c.dark) Color(0xFF49515F) else Color.White,
@@ -195,13 +204,19 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
                 },
                 onDragCancel = { dragPosition = -1f },
                 onDragEnd = {
-                    if (dragPosition >= 0f) onSelect(options[dragPosition.roundToInt().coerceIn(options.indices)].first)
+                    if (dragPosition >= 0f) {
+                        val next = options[dragPosition.roundToInt().coerceIn(options.indices)].first
+                        if (next != selected) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        latestSelect(next)
+                    }
                     dragPosition = -1f
                 },
                 onHorizontalDrag = { change, amount ->
                     change.consume()
+                    val previous = dragPosition.roundToInt()
                     dragPosition = (dragPosition + (if (rtl) -amount else amount) / cellPx)
                         .coerceIn(0f, options.lastIndex.toFloat())
+                    if (previous != dragPosition.roundToInt()) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 },
             )
         }) {
